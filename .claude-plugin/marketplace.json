@@ -1,0 +1,12 @@
+{
+  "name": "herdr-theme-x-mas",
+  "description": "herdr 앱 크리스마스 테마 플러그인",
+  "owner": { "name": "jsy" },
+  "plugins": [
+    {
+      "name": "herdr-xmas",
+      "source": "./plugins/herdr-xmas",
+      "description": "herdr 앱을 크리스마스 테마(눈, 전구, 마을 배경)로 바꾸는 /herdr-xmas:setup 명령"
+    }
+  ]
+}

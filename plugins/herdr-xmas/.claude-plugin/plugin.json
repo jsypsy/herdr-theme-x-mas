@@ -1,0 +1,7 @@
+{
+  "name": "herdr-xmas",
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "description": "herdr 앱을 크리스마스 테마(눈, 전구, 마을 배경)로 바꾸는 /herdr-xmas:setup 명령",
+  "author": { "name": "team" }
+}
