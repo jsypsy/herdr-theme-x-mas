@@ -1,4 +1,4 @@
-// 상태바 빈자리를 오가는 산타 썰매. 일하는 에이전트 수만큼 루돌프가 붙고, 모두 쉬면 끝까지 가서 멈춘다.
+// 상태바 빈자리를 오가는 산타 썰매. 일하는 에이전트 수만큼 루돌프가 붙고, 모두 쉬면 그 자리에 멈춘다.
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, settings, window } from "herdr";
@@ -12,18 +12,34 @@ const FIRS = [[0.17, 17], [0.83, 18], [0.36, 13], [0.665, 12], [0.195, 11], [0.9
 const deerCount = () => Math.min(MAX_DEER, agents().filter((a) => a.status === "working").length);
 const endOf = (s, deer) => Math.max(PAD, s.w - PAD - SLEIGH - deer * DEER);
 
+// 지금 화면에 보이는 위치. 움직임이 linear 라서 남은 시간으로 계산할 수 있다
+const posOf = (s) => s.x + (s.from - s.x) * (s.dur ? Math.max(0, s.until - Date.now()) / s.dur : 0);
+function moveTo(s, x, dur) {
+  s.from = posOf(s);
+  s.x = x;
+  s.dur = dur;
+  s.until = Date.now() + dur;
+}
+
+// 모두 쉬면 그 자리에 세우고, 다시 일하면 그 자리에서 잇는다.
+// 왼쪽으로 달릴 때는 루돌프가 썰매 앞(왼쪽)에 있으므로, 그 폭만큼 옮겨야 썰매가 제자리에 있다
+function syncTeam(s, deer) {
+  if (!deer !== !s.deer) moveTo(s, Math.max(PAD, posOf(s) + (s.right ? 0 : (s.deer - deer) * DEER)), 1);
+  s.deer = deer;
+}
+
 export function sleighInit(view, cx) {
-  const s = { w: 0, x: PAD, dur: 0, until: 0, right: false };   // 첫 출발 때 오른쪽으로 바뀐다
+  const s = { w: 0, x: PAD, from: PAD, dur: 0, until: 0, right: false, deer: 0 };   // 첫 출발 때 오른쪽으로 바뀐다
   view.sleigh = s;
   // 움직임은 transition 이 맡고, 타이머는 끝에 닿았을 때 방향만 바꾼다
   cx.timer.every(500, (cx) => {
-    const now = Date.now(), deer = deerCount();
-    if (window()?.visible === false || !s.w || !deer || now < s.until) return;
-    s.right = !s.right;
-    const to = s.right ? endOf(s, deer) : PAD;
-    s.dur = Math.max(1, Math.round((Math.abs(to - s.x) / SPEED) * 1000));
-    s.x = to;
-    s.until = now + s.dur;
+    const deer = deerCount();
+    if (!deer !== !s.deer) cx.notify();
+    syncTeam(s, deer);
+    if (window()?.visible === false || !s.w || !deer || Date.now() < s.until) return;
+    const goal = () => (s.right ? endOf(s, deer) : PAD);
+    if (s.x === goal()) s.right = !s.right;   // 중간에 멈췄던 썰매는 가던 방향으로 마저 간다
+    moveTo(s, goal(), Math.max(1, Math.round((Math.abs(goal() - s.x) / SPEED) * 1000)));
     cx.notify();
   });
 }
@@ -32,12 +48,10 @@ export function sleighLane(view) {
   const s = view.sleigh;
   if (!s) return div().flex_1();
   const deer = deerCount();
+  syncTeam(s, deer);
   // 달리는 중에 루돌프가 늘거나 길이 좁아지면 도착 지점을 당겨서 잘리지 않게 한다
   const end = endOf(s, deer);
-  if (s.w && s.x > end) {
-    s.x = end;
-    s.dur = Math.max(300, s.until - Date.now());
-  }
+  if (s.w && s.x > end) moveTo(s, end, Math.max(300, s.until - Date.now()));
   const side = s.right ? "right" : "left";
   const art = (name, w) => image(`mods/sys-meter/${name}-${side}.svg`).w(w).h(15).flex_none();
   // 다리 두 자세(뻗음, 모음)를 번갈아 보여 달리는 모습을 낸다. 루돌프마다 박자를 조금씩 다르게 한다
